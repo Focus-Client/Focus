@@ -1,0 +1,28 @@
+plugins {
+    id 'java'
+}
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(25)
+    }
+}
+
+def outputDir = file('out/production/classes')
+def distDir = file('lib')
+
+tasks.named('compileJava', JavaCompile) {
+    destinationDirectory = outputDir
+}
+
+sourceSets.main.output.classesDirs.setFrom(outputDir)
+sourceSets.main.output.resourcesDir = outputDir
+
+tasks.named('processResources') {
+    destinationDir = outputDir
+}
+
+tasks.named('jar', Jar) {
+    destinationDirectory = distDir
+    archiveFileName = 'focus-processor.jar'
+}

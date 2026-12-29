@@ -1,0 +1,73 @@
+package unlegit.focus.utilities.impl.datatypes.tuples.immutable;
+
+
+import unlegit.focus.utilities.impl.datatypes.tuples.Unit;
+import unlegit.focus.utilities.impl.datatypes.tuples.Pair;
+
+import java.util.function.BiConsumer;
+import java.util.function.BiFunction;
+
+/**
+ * @author cedo
+ * @since 05/24/2022
+ *
+ * improved by
+ * @author sunsuke
+ * @since 13/9/26
+ */
+public final class ImmutablePair<A, B> extends Pair<A, B> {
+    private final A a;
+    private final B b;
+
+    public ImmutablePair(A a, B b) {
+        this.a = a;
+        this.b = b;
+    }
+
+    public static <A, B> ImmutablePair<A, B> of(A a, B b) {
+        return new ImmutablePair<>(a, b);
+    }
+
+    // extraction
+    public Unit<A> unitOfFirst() {
+        return Unit.of(a);
+    }
+
+    public Unit<B> unitOfSecond() {
+        return Unit.of(b);
+    }
+
+    // replication
+    public Pair<A, A> pairOfFirst() {
+        return Pair.of(a);
+    }
+
+    public Pair<B, B> pairOfSecond() {
+        return Pair.of(b);
+    }
+
+    @Override
+    public A getFirst() {
+        return a;
+    }
+
+    @Override
+    public B getSecond() {
+        return b;
+    }
+
+    @Override
+    public <R> R apply(BiFunction<? super A, ? super B, ? extends R> func) {
+        return func.apply(a, b);
+    }
+
+    @Override
+    public void use(BiConsumer<? super A, ? super B> func) {
+        func.accept(a, b);
+    }
+
+    @Override
+    public String toString() {
+        return "ImmutablePair[" + a + ", " + b + "]";
+    }
+}

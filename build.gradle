@@ -1,0 +1,130 @@
+plugins {
+    id 'java'
+}
+
+group = 'unlegit.focus'
+
+def bridgeDir = file("${rootDir}/../angelscript-java-native")
+def bridgeJar = file("${rootDir}/libs/angelscript-java-native.jar")
+version = '1.8.9'
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(25)
+    }
+}
+
+def lwjglVersion = '3.4.3'
+def lwjglNatives = System.getProperty('os.name').toLowerCase().contains('win') ? 'natives-windows'
+        : (System.getProperty('os.name').toLowerCase().contains('mac') ? 'natives-macos' : 'natives-linux')
+
+repositories {
+    mavenLocal()
+    mavenCentral()
+    maven {
+        url('https://repo.marcloud.net/')
+        name('marCloud-Repository')
+    }
+    maven {
+        url "https://libraries.minecraft.net/"
+    }
+    maven {
+        url "https://mvnrepository.com/artifact"
+    }
+
+}
+
+dependencies {
+
+    implementation files(bridgeJar)
+    implementation "io.netty:netty-all:4.1.42.Final"
+    implementation "net.sf.jopt-simple:jopt-simple:4.6"
+    implementation "org.lwjgl:lwjgl:${lwjglVersion}"
+    implementation "org.lwjgl:lwjgl-glfw:${lwjglVersion}"
+    implementation "org.lwjgl:lwjgl-opengl:${lwjglVersion}"
+    implementation "org.lwjgl:lwjgl-openal:${lwjglVersion}"
+    runtimeOnly "org.lwjgl:lwjgl:${lwjglVersion}:${lwjglNatives}"
+    runtimeOnly "org.lwjgl:lwjgl-glfw:${lwjglVersion}:${lwjglNatives}"
+    runtimeOnly "org.lwjgl:lwjgl-opengl:${lwjglVersion}:${lwjglNatives}"
+    runtimeOnly "org.lwjgl:lwjgl-openal:${lwjglVersion}:${lwjglNatives}"
+    implementation "com.mojang:patchy:1.7.7"
+    implementation "com.mojang:icu4j-core-mojang:51.2"
+    implementation 'org.apache.httpcomponents:httpclient:4.5.13'
+    implementation "org.apache.httpcomponents:httpcore:4.3.2"
+    implementation "oshi:oshi-core:1.1"
+    implementation "net.java.dev.jna:jna:3.4.0"
+    implementation "net.java.dev.jna:platform:3.4.0"
+    implementation "net.java.jutils:jutils:1.0.0"
+    implementation "commons-logging:commons-logging:1.1.3"
+    implementation 'org.apache.commons:commons-compress:1.26.0'
+    implementation 'org.apache.logging.log4j:log4j-api:2.26.1'
+    implementation 'org.apache.logging.log4j:log4j-core:2.25.4'
+    implementation "com.google.guava:guava:17.0"
+    implementation 'org.apache.commons:commons-lang3:3.18.0'
+    implementation 'commons-io:commons-io:2.14.0'
+    implementation 'commons-codec:commons-codec:1.13'
+    implementation 'com.google.code.gson:gson:2.8.9'
+    implementation "com.paulscode.sound:codecwav:20101023"
+    implementation "com.paulscode.sound:soundsystem:20120107"
+    implementation "com.paulscode.sound:codecjorbis:20101023"
+    implementation "com.mojang:authlib:1.5.21"
+    implementation "com.github.f4b6a3:ulid-creator:5.2.4"
+    compileOnly "org.projectlombok:lombok:1.18.42"
+    annotationProcessor "org.projectlombok:lombok:1.18.42"
+}
+
+def bridgeVersion = '1.0.0'
+def m2 = file("${gradle.gradleUserHomeDir}/.m2/repository/org/angelscript/angelscript-java-native/${bridgeVersion}")
+
+tasks.register('buildAngelscriptBridge', Exec) {
+    group = 'build'
+    description = 'Builds the AngelScript native bridge from source if available'
+    onlyIf { bridgeDir.isDirectory() }
+    workingDir bridgeDir
+    commandLine './build.sh', 'jar'
+    inputs.files(fileTree(bridgeDir) { include 'src/**'; include 'native/**' })
+    outputs.file(file("${bridgeDir}/build/angelscript-java-native.jar"))
+}
+
+tasks.register('installAngelscriptBridge') {
+    group = 'build'
+    description = 'Copies the built bridge jar into libs/'
+    dependsOn 'buildAngelscriptBridge'
+    onlyIf { bridgeDir.isDirectory() }
+    doLast {
+        copy {
+            from "${bridgeDir}/build/angelscript-java-native.jar"
+            into "${rootDir}/libs"
+        }
+    }
+}
+
+tasks.named('compileJava') {
+    if (bridgeDir.isDirectory()) {
+        dependsOn 'buildAngelscriptBridge'
+    }
+}
+
+tasks.register('runClient', JavaExec) {
+    group = 'application'
+    description = 'Launches the client'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'Start'
+    workingDir = file('run')
+    jvmArgs '--enable-native-access=ALL-UNNAMED'
+    doFirst {
+        workingDir.mkdirs()
+    }
+}
+
+tasks.register('printCp') { doLast { println sourceSets.main.runtimeClasspath.asPath } }
+
+sourceSets {
+    // annotation processor that turns @EventLink methods into direct calls (GeneratedEventLinks), not shipped
+    processor {
+    }
+}
+
+dependencies {
+    annotationProcessor sourceSets.processor.output
+}

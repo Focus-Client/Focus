@@ -1,0 +1,343 @@
+package unlegit.focus.modules.impl.combat;
+
+import net.minecraft.block.material.Material;
+import net.minecraft.client.renderer.GlStateManager;
+import net.minecraft.enchantment.EnchantmentHelper;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.EntityLivingBase;
+import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.util.BlockPos;
+import net.minecraft.util.MathHelper;
+import org.lwjgl.opengl.GL11;
+import unlegit.focus.Focus;
+import unlegit.focus.components.impl.BadPacketsComponent;
+import unlegit.focus.components.impl.RotationComponent;
+import unlegit.focus.core.events.annotations.EventLink;
+import unlegit.focus.core.events.impl.player.input.AttackEvent;
+import unlegit.focus.core.events.impl.player.movement.PostMotionEvent;
+import unlegit.focus.core.events.impl.player.update.PreUpdateEvent;
+import unlegit.focus.core.events.impl.render.Render3DEvent;
+import unlegit.focus.core.events.impl.world.WorldJoinEvent;
+import unlegit.focus.core.settings.impl.BoolSetting;
+import unlegit.focus.core.settings.impl.ModeSetting;
+import unlegit.focus.core.settings.impl.NumberSetting;
+import unlegit.focus.modules.Module;
+import unlegit.focus.modules.ModuleCategory;
+
+import java.util.Random;
+
+public final class DisplaceModule extends Module {
+
+    private static final int MAX_HOLD_TICKS = 3;
+
+    public enum Mode {
+        LEFT("Left"), RIGHT("Right"), RANDOM("Random"), VOID("Void");
+
+        public final String name;
+
+        Mode(String name) {
+            this.name = name;
+        }
+
+        @Override
+        public String toString() {
+            return name;
+        }
+    }
+
+    public static final ModeSetting<Mode> mode = mode("Mode", Mode.VOID);
+    public static final NumberSetting angle = number("Angle", 45.0, 5.0, 90.0, 1.0);
+    public static final NumberSetting range = number("Range", 3.0, 3.0, 6.0, 0.1);
+    public static final NumberSetting cooldown = number("Cooldown", 1.0, 0.0, 5.0, 0.1);
+    public static final NumberSetting maxHurtTime = number("Max Hurt Time", 3, 0, 10, 1);
+    public static final BoolSetting onlyKnockbackItems = bool("Only Knockback Items", false);
+    public static final BoolSetting playersOnly = bool("Players Only", true);
+    public static final BoolSetting renderArrow = bool("Render Arrow", true);
+
+    private final Random random = new Random();
+    private EntityLivingBase hitTarget = null;
+    private boolean armed = false;
+    private boolean finishing = false;
+    private boolean overriding = false;
+    private int waitTicks = 0;
+    private float heldYaw = 0.0f;
+    private float heldPitch = 0.0f;
+    private long lastAt = 0L;
+
+    private boolean arrow = false;
+    private long arrowAt = 0L;
+    private double arrowX, arrowY, arrowZ, dirX, dirZ;
+
+    public DisplaceModule() {
+        super("Displace", "Offsets your hit angle to change the knockback direction of your target", ModuleCategory.COMBAT);
+    }
+
+    @EventLink
+    public void onPreUpdate(PreUpdateEvent event) {
+        if (mc.thePlayer == null || mc.theWorld == null) {
+            reset();
+            return;
+        }
+
+        if (getSuffix() != mode.getValue().toString()) {
+            setSuffix(mode.getValue().toString());
+        }
+
+        KillAuraModule aura = Focus.INSTANCE.getModuleManager().getModule(KillAuraModule.class);
+        if (aura == null || !aura.isEnabled()) {
+            reset();
+            return;
+        }
+
+        if (armed) {
+            if (hitTarget == null || hitTarget.isDead || mc.thePlayer.getDistanceToEntity(hitTarget) > range.getValue().doubleValue() + 1.0) {
+                reset();
+                return;
+            }
+
+            if (waitTicks >= MAX_HOLD_TICKS || BadPacketsComponent.bad()) {
+                reset();
+                return;
+            }
+
+            waitTicks++;
+            KillAuraModule.rotationOverride = true;
+            RotationComponent.setRotations(new float[]{heldYaw, heldPitch}, 10.0f, RotationComponent.MoveFix.SILENT);
+            return;
+        }
+
+        EntityLivingBase target = KillAuraModule.target;
+        if (target == null || !canDisplace(target)) return;
+        if (BadPacketsComponent.bad()) return;
+
+        float offset = pickOffset(target);
+        if (Float.isNaN(offset)) return;
+
+        float[] aim = aimRotations(target);
+        heldYaw = aim[0] + offset;
+        heldPitch = aim[1];
+        hitTarget = target;
+        lastAt = System.currentTimeMillis();
+        waitTicks = 0;
+        armed = true;
+        overriding = true;
+        KillAuraModule.rotationOverride = true;
+        RotationComponent.setRotations(new float[]{heldYaw, heldPitch}, 10.0f, RotationComponent.MoveFix.SILENT);
+    }
+
+    @EventLink
+    public void onAttack(AttackEvent event) {
+        if (!armed || event.target == null || event.target != hitTarget) return;
+        if (renderArrow.getValue()) setArrow(event.target, heldYaw);
+        armed = false;
+        finishing = true;
+    }
+
+    @EventLink
+    public void onPostMotion(PostMotionEvent event) {
+        if (finishing) {
+            finishing = false;
+            hitTarget = null;
+            release();
+        }
+    }
+
+    @EventLink
+    public void onRender3D(Render3DEvent event) {
+        if (!arrow || !renderArrow.getValue() || mc.thePlayer == null) return;
+
+        long l = System.currentTimeMillis() - arrowAt;
+        if (l > 600L) {
+            arrow = false;
+            return;
+        }
+
+        double alpha = 1.0;
+        double t = clamp01((double) l / 100.0);
+        alpha *= 0.08 + 0.92 * (t * t * (3.0 - 2.0 * t));
+        if (l > 500L) {
+            double f = clamp01((double) (l - 500L) / 100.0);
+            alpha *= 1.0 - 0.92 * (f * f * (3.0 - 2.0 * f));
+        }
+        double p = clamp01((double) l / 450.0);
+        double inv = 1.0 - p;
+        double eased = 1.0 - inv * inv * inv;
+        double bob = Math.sin((double) l * 0.015) * 0.02 * (0.4 + 0.6 * alpha);
+        double dist = 0.8 * eased;
+
+        double x = arrowX - mc.getRenderManager().viewerPosX + dirX * dist;
+        double y = arrowY - mc.getRenderManager().viewerPosY + bob;
+        double z = arrowZ - mc.getRenderManager().viewerPosZ + dirZ * dist;
+        double yaw = Math.toDegrees(Math.atan2(-dirZ, dirX));
+
+        int fill = (int) (225.0 * alpha) << 24 | 0xFFFFFF;
+        int outline = (int) (255.0 * alpha) << 24 | 0xF6F6F6;
+        int shadow = (int) (140.0 * alpha) << 24 | 0x05081A;
+
+        GlStateManager.pushMatrix();
+        GlStateManager.disableTexture2D();
+        GlStateManager.enableBlend();
+        GlStateManager.disableCull();
+        GlStateManager.depthMask(false);
+        GL11.glDisable(GL11.GL_DEPTH_TEST);
+        GlStateManager.translate(x, y, z);
+        GlStateManager.rotate((float) yaw, 0.0f, 1.0f, 0.0f);
+
+        GL11.glPushMatrix();
+        GL11.glTranslated(0.08 * 0.48, -0.08 * 0.24, -0.02);
+        color(shadow);
+        drawShaft(1.01, GL11.GL_QUADS);
+        drawHead(1.01, GL11.GL_TRIANGLES);
+        GL11.glPopMatrix();
+
+        color(fill);
+        drawShaft(1.0, GL11.GL_QUADS);
+        drawHead(1.0, GL11.GL_TRIANGLES);
+
+        GL11.glEnable(GL11.GL_LINE_SMOOTH);
+        GL11.glLineWidth(2.0f);
+        color(outline);
+        drawShaft(1.0, GL11.GL_LINE_LOOP);
+        drawHead(1.0, GL11.GL_LINE_LOOP);
+        GL11.glDisable(GL11.GL_LINE_SMOOTH);
+
+        GlStateManager.color(1.0f, 1.0f, 1.0f, 1.0f);
+        GL11.glEnable(GL11.GL_DEPTH_TEST);
+        GlStateManager.depthMask(true);
+        GlStateManager.enableCull();
+        GlStateManager.disableBlend();
+        GlStateManager.enableTexture2D();
+        GlStateManager.popMatrix();
+    }
+
+    @EventLink
+    public void onWorldJoin(WorldJoinEvent event) {
+        reset();
+    }
+
+    @Override
+    public void onDisable() {
+        reset();
+        arrow = false;
+        super.onDisable();
+    }
+
+    private void drawShaft(double s, int glMode) {
+        GL11.glBegin(glMode);
+        GL11.glVertex3d(-0.2784 * s, -0.0816 * s, 0.0);
+        GL11.glVertex3d(0.0, -0.0288 * s, 0.0);
+        GL11.glVertex3d(0.0, 0.0288 * s, 0.0);
+        GL11.glVertex3d(-0.2784 * s, 0.0816 * s, 0.0);
+        GL11.glEnd();
+    }
+
+    private void drawHead(double s, int glMode) {
+        GL11.glBegin(glMode);
+        GL11.glVertex3d(0.0, -0.144 * s, 0.0);
+        GL11.glVertex3d(0.288 * s, 0.0, 0.0);
+        GL11.glVertex3d(0.0, 0.144 * s, 0.0);
+        GL11.glEnd();
+    }
+
+    private void color(int c) {
+        GlStateManager.color((float) (c >> 16 & 0xFF) / 255.0f, (float) (c >> 8 & 0xFF) / 255.0f, (float) (c & 0xFF) / 255.0f, (float) (c >> 24 & 0xFF) / 255.0f);
+    }
+
+    private double clamp01(double v) {
+        return v < 0.0 ? 0.0 : Math.min(v, 1.0);
+    }
+
+    private void setArrow(Entity entity, float yaw) {
+        double rad = Math.toRadians(yaw);
+        dirX = -Math.sin(rad);
+        dirZ = Math.cos(rad);
+        arrowX = entity.posX + dirX * 0.8;
+        arrowY = entity.posY + 1.2;
+        arrowZ = entity.posZ + dirZ * 0.8;
+        arrowAt = System.currentTimeMillis();
+        arrow = true;
+    }
+
+    private boolean canDisplace(EntityLivingBase target) {
+        if (target.isDead) return false;
+        if (playersOnly.getValue() && !(target instanceof EntityPlayer)) return false;
+        if (mc.thePlayer.getDistanceToEntity(target) > range.getValue().doubleValue()) return false;
+        if (target.hurtTime > maxHurtTime.getValue().intValue()) return false;
+        int knockback = EnchantmentHelper.getKnockbackModifier(mc.thePlayer);
+        if (!mc.thePlayer.isSprinting() && knockback == 0) return false;
+        if (onlyKnockbackItems.getValue() && knockback == 0) return false;
+        long wait = (long) (cooldown.getValue().doubleValue() * 1000.0) - 20L;
+        return System.currentTimeMillis() - lastAt >= wait;
+    }
+
+    private float pickOffset(EntityLivingBase target) {
+        float a = angle.getValue().floatValue();
+        boolean left;
+        switch (mode.getValue()) {
+            case LEFT:
+                left = true;
+                break;
+            case RIGHT:
+                left = false;
+                break;
+            case RANDOM:
+                left = random.nextBoolean();
+                break;
+            default:
+                int side = voidSide(target, a);
+                if (side == -1) return Float.NaN;
+                left = side == 0;
+                break;
+        }
+        float jitter = random.nextFloat() * 10.0f - 5.0f;
+        return (left ? -a : a) + jitter;
+    }
+
+    private int voidSide(EntityLivingBase target, float a) {
+        float baseYaw = aimRotations(target)[0];
+        for (int side = 0; side < 2; side++) {
+            float yaw = baseYaw + (side == 0 ? -a : a);
+            double rad = Math.toRadians(yaw);
+            double x = target.posX + (-Math.sin(rad)) * 2.0;
+            double z = target.posZ + Math.cos(rad) * 2.0;
+            int startY = MathHelper.floor_double(target.posY) - 1;
+            boolean ground = false;
+            for (int y = startY; y >= Math.max(0, startY - 8); y--) {
+                if (mc.theWorld.getBlockState(new BlockPos(x, y, z)).getBlock().getMaterial() != Material.air) {
+                    ground = true;
+                    break;
+                }
+            }
+            if (!ground) return side;
+        }
+        return -1;
+    }
+
+    private float[] aimRotations(EntityLivingBase target) {
+        double x = target.posX - mc.thePlayer.posX;
+        double y = (target.posY + (double) target.getEyeHeight() - 0.2) - (mc.thePlayer.posY + (double) mc.thePlayer.getEyeHeight());
+        double z = target.posZ - mc.thePlayer.posZ;
+        double dist = (double) MathHelper.sqrt_double(x * x + z * z);
+        float yaw = (float) (Math.atan2(z, x) * 180.0D / Math.PI) - 90.0F;
+        float pitch = (float) (-(Math.atan2(y, dist) * 180.0D / Math.PI));
+        return new float[]{
+                mc.thePlayer.rotationYaw + MathHelper.wrapAngleTo180_float(yaw - mc.thePlayer.rotationYaw),
+                mc.thePlayer.rotationPitch + MathHelper.wrapAngleTo180_float(pitch - mc.thePlayer.rotationPitch)
+        };
+    }
+
+    private void release() {
+        if (overriding) {
+            KillAuraModule.rotationOverride = false;
+            overriding = false;
+        }
+    }
+
+    private void reset() {
+        armed = false;
+        finishing = false;
+        waitTicks = 0;
+        hitTarget = null;
+        release();
+    }
+}
