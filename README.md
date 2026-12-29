@@ -14,6 +14,9 @@ yeah thats it, this isnt a leak or anything
 - idk
 - yay
 
+also if you build to jar and open in launcher, it saves your launchers's account as an account in the alt amnager tat you can switch back to and shit
+
+nobody remembered that existed i js wrote it randomly in an hour and forgor bout it cuz native image
 
 **The best 1.8.9 hacked client of all time. Developed by unlegit, sunsuke and lunozol** <br/>
 Focus is made for any server possible so make (or paste if it's old ig) bypasses for any modern-ish anticheat.
