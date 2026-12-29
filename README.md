@@ -8,6 +8,13 @@ essentially unleg1tt is getting tired of wasting time updating stuff and instead
 
 yeah thats it, this isnt a leak or anything
 
+## oh shit i almost forgot
+
+- https://github.com/unleg1t/angelscript-java-native
+- idk
+- yay
+
+
 **The best 1.8.9 hacked client of all time. Developed by unlegit, sunsuke and lunozol** <br/>
 Focus is made for any server possible so make (or paste if it's old ig) bypasses for any modern-ish anticheat.
 ## Developer Note (this is for YOU sunsuke)
