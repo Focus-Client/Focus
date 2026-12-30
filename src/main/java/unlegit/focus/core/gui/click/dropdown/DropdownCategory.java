@@ -21,7 +21,9 @@ public class DropdownCategory {
 
     private static final Color ICON_DIM = new Color(0xCCCCCC);
 
-    private final ModuleCategory category;
+    private final String key;
+    private final String title;
+    private final String icon;
     private final List<DropdownModuleRow> modules = new ArrayList<>();
 
     private double x;
@@ -59,11 +61,17 @@ public class DropdownCategory {
     private boolean expanded = true;
 
     public DropdownCategory(ModuleCategory category) {
-        this.category = category;
+        this(category.name(), category.getName(), category.getIcon());
 
         for (Module module : Focus.INSTANCE.getModuleManager().getModulesInCategory(category)) {
             modules.add(new DropdownModuleRow(module));
         }
+    }
+
+    protected DropdownCategory(String key, String title, String icon) {
+        this.key = key;
+        this.title = title;
+        this.icon = icon;
     }
 
     public void applyLayout(double baseX, double baseY, double width,
@@ -132,8 +140,16 @@ public class DropdownCategory {
         return null;
     }
 
-    public ModuleCategory category() {
-        return category;
+    public String key() {
+        return key;
+    }
+
+    protected double x() {
+        return x;
+    }
+
+    protected double width() {
+        return width;
     }
 
     public List<DropdownModuleRow> moduleRows() {
@@ -154,7 +170,20 @@ public class DropdownCategory {
         double bodyTop = y + GuiMetrics.HEADER_HEIGHT;
         double previousBottom = bodyTop + bodyHeight;
         double childY = bodyTop - scroll;
-        double total = 0.0D;
+        double total = layoutRows(mouseX, mouseY, childY, bodyTop, previousBottom);
+
+        contentHeight = total + lastRowPadding();
+        maxScroll = Math.max(0.0D, contentHeight - maxViewHeight);
+        scrollTarget = GuiMetrics.clamp(scrollTarget, 0.0D, maxScroll);
+        scroll = GuiMetrics.clamp(scroll, 0.0D, maxScroll);
+
+        bodyHeight = Math.min(contentHeight, maxViewHeight) * collapseAnim;
+
+        clipRows(bodyTop, bodyTop + bodyHeight);
+    }
+
+    protected double layoutRows(int mouseX, int mouseY, double top, double bodyTop, double previousBottom) {
+        double childY = top;
 
         for (DropdownModuleRow module : modules) {
             module.x = x;
@@ -164,25 +193,31 @@ public class DropdownCategory {
 
             module.tick(mouseX, mouseY);
 
-            total += module.height;
             childY += module.height;
         }
 
-        contentHeight = total + lastModulePadding();
-        maxScroll = Math.max(0.0D, contentHeight - maxViewHeight);
-        scrollTarget = GuiMetrics.clamp(scrollTarget, 0.0D, maxScroll);
-        scroll = GuiMetrics.clamp(scroll, 0.0D, maxScroll);
+        return childY - top;
+    }
 
-        bodyHeight = Math.min(contentHeight, maxViewHeight) * collapseAnim;
-
-        double bodyBottom = bodyTop + bodyHeight;
-
+    protected void clipRows(double top, double bottom) {
         for (DropdownModuleRow module : modules) {
-            module.applyClip(bodyTop, bodyBottom);
+            module.applyClip(top, bottom);
         }
     }
 
-    private double lastModulePadding() {
+    protected void drawRows(int mouseX, int mouseY, double alpha) {
+        for (DropdownModuleRow module : modules) {
+            module.draw(mouseX, mouseY, alpha);
+        }
+    }
+
+    protected void clickRows(int mouseX, int mouseY, int mouseButton) {
+        for (DropdownModuleRow module : modules) {
+            module.mouseClicked(mouseX, mouseY, mouseButton);
+        }
+    }
+
+    protected double lastRowPadding() {
         if (modules.isEmpty()) {
             return 0.0D;
         }
@@ -211,9 +246,8 @@ public class DropdownCategory {
         int textColour = GuiDraw.fade(Color.WHITE.getRGB(), alpha);
         double textY = GuiDraw.textY(font, y, GuiMetrics.HEADER_HEIGHT);
 
-        String icon = category.getIcon();
         double iconWidth = iconFont.getStringWidthF(icon);
-        String name = GuiDraw.trim(font, category.getName(),
+        String name = GuiDraw.trim(font, title,
                 width - GuiMetrics.PADDING * 5.5D - iconWidth);
 
         font.drawStringWithShadow(name, (float) GuiDraw.leftX(x), (float) textY, textColour);
@@ -233,9 +267,7 @@ public class DropdownCategory {
                     GuiDraw.fade(BgColors.MAIN_FULL_ALPHA.getRGB(), alpha * 0.8D));
         }
 
-        for (DropdownModuleRow module : modules) {
-            module.draw(mouseX, mouseY, alpha);
-        }
+        drawRows(mouseX, mouseY, alpha);
 
         drawScrollbar(alpha);
 
@@ -276,9 +308,7 @@ public class DropdownCategory {
             return;
         }
 
-        for (DropdownModuleRow module : modules) {
-            module.mouseClicked(mouseX, mouseY, mouseButton);
-        }
+        clickRows(mouseX, mouseY, mouseButton);
     }
 
     public void mouseReleased(int mouseX, int mouseY, int state) {
