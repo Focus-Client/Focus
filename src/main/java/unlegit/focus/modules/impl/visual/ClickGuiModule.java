@@ -304,7 +304,8 @@ public class ClickGuiModule extends Module {
         ESDEATH("Esdeath"),
         YURI("Yuri"),
         MIYABI("Miyabi"),
-        ASUNA("Asuna");
+        ASUNA("Asuna"),
+        YUKINO("Yukino");
 
         public final String name;
 
