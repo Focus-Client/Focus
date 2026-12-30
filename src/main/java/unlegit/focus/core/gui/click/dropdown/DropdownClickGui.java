@@ -95,6 +95,18 @@ public class DropdownClickGui extends GuiScreen {
             categories.add(row);
         }
 
+        DropdownCategory configs = new DropdownConfigCategory();
+
+        if (guiMod != null) {
+            double[] saved = guiMod.getPanelOffset(categoryKey(configs));
+
+            if (saved != null) {
+                configs.setOffset(saved[0], saved[1]);
+            }
+        }
+
+        categories.add(configs);
+
         if (keepExpanded()) {
             applyExpandedState();
         }
@@ -186,11 +198,11 @@ public class DropdownClickGui extends GuiScreen {
     }
 
     private String categoryKey(DropdownCategory category) {
-        return "cat:" + category.category().name();
+        return "cat:" + category.key();
     }
 
     private String moduleKey(DropdownCategory category, DropdownModuleRow module) {
-        return "mod:" + category.category().name() + ":" + module.module().getClass().getName();
+        return "mod:" + category.key() + ":" + module.module().getClass().getName();
     }
 
     private String settingKey(DropdownSettingRow row) {
