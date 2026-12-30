@@ -6,6 +6,7 @@ group = 'unlegit.focus'
 
 def bridgeDir = file("${rootDir}/../angelscript-java-native")
 def bridgeJar = file("${rootDir}/libs/angelscript-java-native.jar")
+def checkedInBridgeJar = file("${rootDir}/angelscript/angelscript.jar")
 version = '1.8.9'
 
 java {
@@ -31,12 +32,24 @@ repositories {
     maven {
         url "https://mvnrepository.com/artifact"
     }
+    maven {
+        url "https://jitpack.io"
+    }
 
 }
 
 dependencies {
 
-    implementation files(bridgeJar)
+    if (bridgeJar.exists()) {
+        implementation files(bridgeJar)
+    } else if (checkedInBridgeJar.exists()) {
+        implementation files(checkedInBridgeJar)
+    } else {
+        implementation files(bridgeJar)
+    }
+    compileOnly fileTree(dir: "${rootDir}/libs", include: ["*.jar"], exclude: [bridgeJar.name])
+    implementation 'com.github.HypixelNCP:modapi:1.0.5'
+    compileOnly 'org.jetbrains:annotations:24.0.0'
     implementation "io.netty:netty-all:4.1.42.Final"
     implementation "net.sf.jopt-simple:jopt-simple:4.6"
     implementation "org.lwjgl:lwjgl:${lwjglVersion}"

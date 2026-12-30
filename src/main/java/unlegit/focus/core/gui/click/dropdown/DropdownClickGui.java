@@ -10,6 +10,7 @@ import unlegit.focus.core.gui.GuiClock;
 import unlegit.focus.core.gui.GuiDraw;
 import unlegit.focus.core.gui.GuiMetrics;
 import unlegit.focus.core.gui.GuiScale;
+import unlegit.focus.core.gui.click.AnimeGirlRenderer;
 import unlegit.focus.core.gui.click.ClickTooltip;
 import unlegit.focus.core.gui.click.BedDefensePanel;
 import unlegit.focus.core.gui.click.HotbarLayoutPanel;

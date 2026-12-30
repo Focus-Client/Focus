@@ -382,8 +382,7 @@ public final class PlayerInfoElement extends DraggableHudElement implements HudP
     private void drawRow(Row row, double y, CustomFontRenderer font, CustomFontRenderer small, int accentFrom, int accentTo) {
         float textY = (float) (y + (ROW_HEIGHT - font.getHeight()) / 2.0F);
         float x = PADDING;
-        String userTag = moe.fudge.social.presence.PresenceBridge.username(row.name);
-        if (row.self && (userTag == null || userTag.isEmpty())) userTag = Focus.USERNAME;
+        String userTag = row.self ? Focus.USERNAME : null;
         int nameColor = row.hacker ? row.nameColor : row.targeted ? COLOR_WHITE : row.nameColor;
 
         for (int c = 0; c < columns.length; c++) {
@@ -718,8 +717,7 @@ public final class PlayerInfoElement extends DraggableHudElement implements HudP
                         width += font.getStringWidth(row.level) + LEVEL_GAP;
                     }
 
-                    String userTag = moe.fudge.social.presence.PresenceBridge.username(row.name);
-                    if (row.self && (userTag == null || userTag.isEmpty())) userTag = Focus.USERNAME;
+                    String userTag = row.self ? Focus.USERNAME : null;
                     if (userTag != null) width += TAG_GAP + small.getStringWidth(userTag);
 
                     widest = Math.max(widest, width);

@@ -39,9 +39,6 @@ public class GuiPlayerTabOverlay extends Gui
     public String getPlayerName(NetworkPlayerInfo networkPlayerInfoIn)
     {
         String name = networkPlayerInfoIn.getDisplayName() != null ? networkPlayerInfoIn.getDisplayName().getFormattedText() : ScorePlayerTeam.formatPlayerName(networkPlayerInfoIn.getPlayerTeam(), networkPlayerInfoIn.getGameProfile().getName());
-        moe.fudge.social.presence.PresenceBridge.tick();
-        String fudgeName = moe.fudge.social.presence.PresenceBridge.username(networkPlayerInfoIn.getGameProfile().getName());
-        if (fudgeName != null && !fudgeName.isEmpty()) name += " §7(" + fudgeName + ")";
         return name;
     }
 

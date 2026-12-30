@@ -63,7 +63,6 @@ public class GuiChat extends GuiScreen
         minecraftTab = new MenuButton("Minecraft", () -> ircMode = false, buttonWidth, buttonHeight);
         ircTab = new MenuButton("IRC", () -> {
             ircMode = true;
-            ChatBridge.loadHistory();
             this.mc.ingameGUI.getChatGUI().resetScroll();
         }, buttonWidth, buttonHeight);
         minecraftTab.layoutBox(left, top, buttonWidth, buttonHeight);
