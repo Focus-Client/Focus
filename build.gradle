@@ -99,7 +99,12 @@ tasks.register('installAngelscriptBridge') {
     }
 }
 
-tasks.named('compileJava') {
+def eventLinkRegistry = layout.buildDirectory.file('generated/event-links/registry.tsv')
+
+tasks.named('compileJava', JavaCompile) {
+    options.compilerArgs += [
+            "-Aunlegit.focus.eventlinks=${eventLinkRegistry.get().asFile.absolutePath}"
+    ]
     if (bridgeDir.isDirectory()) {
         dependsOn 'buildAngelscriptBridge'
     }
@@ -119,12 +124,6 @@ tasks.register('runClient', JavaExec) {
 
 tasks.register('printCp') { doLast { println sourceSets.main.runtimeClasspath.asPath } }
 
-sourceSets {
-    // annotation processor that turns @EventLink methods into direct calls (GeneratedEventLinks), not shipped
-    processor {
-    }
-}
-
 dependencies {
-    annotationProcessor sourceSets.processor.output
+    annotationProcessor project(':processor')
 }
