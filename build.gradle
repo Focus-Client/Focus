@@ -140,3 +140,16 @@ tasks.register('printCp') { doLast { println sourceSets.main.runtimeClasspath.as
 dependencies {
     annotationProcessor project(':processor')
 }
+//fat jar
+tasks.named('jar', Jar) {
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+    dependsOn configurations.runtimeClasspath
+    from {
+        configurations.runtimeClasspath.collect { it.isDirectory() ? it : zipTree(it) }
+    }
+    exclude 'META-INF/*.SF', 'META-INF/*.DSA', 'META-INF/*.RSA', 'META-INF/INDEX.LIST', '**/module-info.class'
+    manifest {
+        attributes 'Main-Class': 'Start'
+        attributes 'Multi-Release': 'true'
+    }
+}
